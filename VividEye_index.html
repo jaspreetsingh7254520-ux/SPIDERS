@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VividEye — On-Screen Color Correction Prototype</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --bg: #042f2e;
+      --surface: #0f3d3b;
+      --card: #ffffff;
+      --teal: #0d9488;
+      --teal-light: #2dd4bf;
+      --coral: #fb7185;
+      --text-dark: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f1f5f9;
+      color: var(--text-dark);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    h1, h2, h3, .brand { font-family: 'Space Grotesk', sans-serif; }
+
+    /* Header */
+    header {
+      background: var(--bg);
+      color: #f0fdfa;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .brand i { color: var(--teal-light); }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .step-badge {
+      background: rgba(45, 212, 191, 0.15);
+      color: var(--teal-light);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--teal); color: #fff; }
+    .btn-primary:hover { background: #0f766e; }
+    .btn-coral { background: var(--coral); color: #fff; }
+    .btn-coral:hover { background: #f43f5e; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.28);
+      color: #f0fdfa;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.1); }
+    .btn-light {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text-dark);
+    }
+    .btn-light:hover { background: #f8fafc; }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Step 1: Assessment & Selection */
+    .hero-banner {
+      background: var(--bg);
+      color: #f0fdfa;
+      border-radius: 20px;
+      padding: 36px 40px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .hero-banner h1 { font-size: 32px; margin-bottom: 8px; }
+    .hero-banner p { color: #ccfbf1; font-size: 16px; max-width: 600px; line-height: 1.5; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+    }
+    @media (max-width: 860px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+    }
+    .card h2 { font-size: 20px; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; }
+    .card h2 i { color: var(--teal); }
+    .card .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+
+    /* Quick Ishihara Screener */
+    .test-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 20px;
+      border: 1px solid #e2e8f0;
+    }
+    .plate-canvas {
+      border-radius: 50%;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    .test-question { font-weight: 600; font-size: 15px; margin-bottom: 12px; text-align: center; }
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    .opt-btn {
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      color: var(--text-dark);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .opt-btn:hover { border-color: var(--teal); color: var(--teal); background: #f0fdfa; }
+
+    .result-banner {
+      margin-top: 16px;
+      width: 100%;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      color: #0f766e;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .result-banner.visible { display: flex; }
+
+    /* Manual Profile Selection */
+    .profile-list { display: flex; flex-direction: column; gap: 12px; }
+    .profile-card {
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: #fff;
+    }
+    .profile-card:hover { border-color: var(--teal); background: #f0fdfa; }
+    .profile-card.selected { border-color: var(--teal); background: #f0fdfa; }
+    .profile-info h3 { font-size: 16px; margin-bottom: 3px; }
+    .profile-info p { font-size: 13px; color: var(--text-muted); }
+    .swatch-strip { display: flex; gap: 4px; }
+    .swatch-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1); }
+
+    /* Step 2: Live On-Screen Prototype */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .viewer-card {
+      background: #0f172a;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(15,23,42,0.18);
+      border: 1px solid #1e293b;
+    }
+    .viewer-toolbar {
+      background: #1e293b;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    .scene-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .scene-tab {
+      background: rgba(255,255,255,0.08);
+      border: none;
+      color: #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .scene-tab.active { background: var(--teal); color: #fff; }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #020617;
+      user-select: none;
+      touch-action: none;
+      cursor: crosshair;
+      overflow: hidden;
+    }
+    .canvas-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Labels on Stage */
+    .stage-label {
+      position: absolute;
+      top: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.78);
+      color: #f8fafc;
+      backdrop-filter: blur(4px);
+    }
+    .stage-label.left { left: 14px; }
+    .stage-label.right { right: 14px; background: rgba(13, 148, 136, 0.9); }
+
+    /* Split Divider */
+    .split-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .split-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+    }
+
+    /* Offset Crosshair Inspector */
+    .crosshair-reticle {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.65);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+    }
+    .crosshair-tooltip {
+      position: absolute;
+      transform: translate(-50%, -140%);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+      z-index: 11;
+    }
+    .tooltip-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    /* Right Control Panel */
+    .control-group { margin-bottom: 20px; }
+    .control-group:last-child { margin-bottom: 0; }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 8px;
+    }
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: #fff;
+      color: var(--teal);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      font-weight: 500;
+      background: #fff;
+      color: var(--text-dark);
+    }
+
+    .inspector-readout {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .readout-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #0d9488;
+      border: 2px solid rgba(0,0,0,0.1);
+      flex-shrink: 0;
+    }
+    .readout-text strong { display: block; font-size: 15px; }
+    .readout-text span { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-eye"></i>
+      <span>VividEye</span>
+    </div>
+    <div class="header-actions">
+      <span class="step-badge" id="stepIndicator">Step 1 of 2: Examine / Select Vision</span>
+      <button class="btn btn-outline" id="backToTestBtn" style="display:none;" onclick="goToStep(1)">
+        <i class="fa-solid fa-arrow-left"></i> Change Profile
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- STEP 1: EXAMINE OR SELECT -->
+    <section class="screen active" id="step1Screen">
+      <div class="hero-banner">
+        <div>
+          <h1>Identify Your Color Vision Profile</h1>
+          <p>Take a quick 10-second on-screen color check to detect your color blindness type, or select your profile directly to launch the live VividEye on-screen prototype.</p>
+        </div>
+        <button class="btn btn-coral" onclick="launchPrototype(selectedType)">
+          Skip to Live Prototype <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Quick Screener -->
+        <div class="card">
+          <h2><i class="fa-solid fa-stethoscope"></i> Quick Vision Screener</h2>
+          <p class="subtitle" id="testProgressText">Plate 1 of 2 — Look at the dots and choose what you see.</p>
+          <div class="test-box">
+            <canvas id="plateCanvas" class="plate-canvas" width="230" height="230"></canvas>
+            <div class="test-question" id="testQuestion">Which number do you see clearly inside the circle?</div>
+            <div class="options-row" id="testOptions"></div>
+
+            <div class="result-banner" id="testResultBanner">
+              <div>
+                <strong id="detectedTitle">Detected: Deuteranopia</strong><br>
+                <span style="font-size:13px;" id="detectedDesc">Ready to tune your screen overlay.</span>
+              </div>
+              <button class="btn btn-primary" onclick="launchPrototype(detectedType)">
+                Launch Prototype <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+          <div style="margin-top:12px;text-align:right;">
+            <button class="btn btn-light" style="padding:7px 12px;font-size:12px;" onclick="resetTest()">
+              <i class="fa-solid fa-rotate-right"></i> Restart Screener
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Manual Selection -->
+        <div class="card">
+          <h2><i class="fa-solid fa-hand-pointer"></i> Or Select Type Directly</h2>
+          <p class="subtitle">Already know your Color Vision Deficiency type? Tap a card to open the live on-screen color corrector immediately.</p>
+          <div class="profile-list">
+            <div class="profile-card" data-type="deuteranopia" onclick="selectAndLaunch('deuteranopia')">
+              <div class="profile-info">
+                <h3>Deuteranopia (Green-Blind)</h3>
+                <p>Most common • Red-green confusion</p>
+              </div>
+              <div class="swatch-strip">
+                <div class="swatch-dot" style="background:#e11d48;"></div>
+                <div class="swatch-dot" style="background:#16a34a;"></div>
+              </div>
+            </div>
+
+            <div class="profile-card" data-type="protanopia" onclick="selectAndLaunch('protanopia')">
+              <div class="profile-info">
+                <h3>Protanopia (Red-Blind)</h3>
+                <p>Reds appear dark • Red-green confusion</p>
+              </div>
+              <div class="swatch-strip">
+                <div class="swatch-dot" style="background:#dc2626;"></div>
+                <div class="swatch-dot" style="background:#ca8a04;"></div>
+              </div>
+            </div>
+
+            <div class="profile-card" data-type="tritanopia" onclick="selectAndLaunch('tritanopia')">
+              <div class="profile-info">
+                <h3>Tritanopia (Blue-Blind)</h3>
+                <p>Blue-yellow confusion</p>
+              </div>
+              <div class="swatch-strip">
+                <div class="swatch-dot" style="background:#2563eb;"></div>
+                <div class="swatch-dot" style="background:#eab308;"></div>
+              </div>
+            </div>
+
+            <div class="profile-card" data-type="achromatopsia" onclick="selectAndLaunch('achromatopsia')">
+              <div class="profile-info">
+                <h3>Achromatopsia (Monochromacy)</h3>
+                <p>High-contrast luminance separation</p>
+              </div>
+              <div class="swatch-strip">
+                <div class="swatch-dot" style="background:#0f172a;"></div>
+                <div class="swatch-dot" style="background:#94a3b8;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: LIVE ON-SCREEN PROTOTYPE -->
+    <section class="screen" id="step2Screen">
+      <div class="workspace-grid">
+        <!-- Left: Interactive Canvas Viewer -->
+        <div class="viewer-card">
+          <div class="viewer-toolbar">
+            <div class="scene-tabs">
+              <button class="scene-tab active" onclick="setScene('dashboard', this)">
+                <i class="fa-solid fa-chart-pie"></i> App Charts & UI
+              </button>
+              <button class="scene-tab" onclick="setScene('media', this)">
+                <i class="fa-solid fa-film"></i> Movie / Photo
+              </button>
+              <button class="scene-tab" onclick="setScene('wiring', this)">
+                <i class="fa-solid fa-bolt"></i> Color Labels
+              </button>
+            </div>
+            <label class="btn btn-primary" style="padding:6px 12px;font-size:12px;cursor:pointer;">
+              <i class="fa-solid fa-upload"></i> Upload Screenshot
+              <input type="file" id="imageUpload" accept="image/*" style="display:none;" onchange="handleUpload(event)">
+            </label>
+          </div>
+
+          <div class="canvas-stage" id="canvasStage">
+            <canvas id="mainCanvas"></canvas>
+            <div class="stage-label left">Original Screen</div>
+            <div class="stage-label right" id="rightLabel">VividEye Corrected</div>
+
+            <div class="split-handle" id="splitHandle" style="left:50%;">
+              <div class="split-knob"><i class="fa-solid fa-arrows-left-right"></i></div>
+            </div>
+
+            <div class="crosshair-reticle" id="crosshairReticle"></div>
+            <div class="crosshair-tooltip" id="crosshairTooltip">
+              <span class="tooltip-swatch" id="tooltipSwatch"></span>
+              <span id="tooltipText">Red • #EF4444</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Controls -->
+        <div class="card">
+          <h2><i class="fa-solid fa-sliders"></i> Overlay Controls</h2>
+          <p class="subtitle">Move cursor over screen to inspect colors. Drag slider to compare.</p>
+
+          <div class="control-group">
+            <div class="control-label"><span>Mode</span></div>
+            <div class="mode-toggle">
+              <button class="mode-btn active" id="modeCorrectBtn" onclick="setMode('correct')">Correct View</button>
+              <button class="mode-btn" id="modeSimulateBtn" onclick="setMode('simulate')">Simulate Color Vision Deficiency</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Color Blindness Profile</span></div>
+            <select id="profileSelect" onchange="onProfileChange(this.value)">
+              <option value="deuteranopia">Deuteranopia (Green-Blind)</option>
+              <option value="protanopia">Protanopia (Red-Blind)</option>
+              <option value="tritanopia">Tritanopia (Blue-Blind)</option>
+              <option value="achromatopsia">Achromatopsia (Monochromacy)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Split-Screen Position</span>
+              <span id="splitVal">50%</span>
+            </div>
+            <input type="range" id="splitSlider" min="0" max="100" value="50" oninput="onSplitChange(this.value)">
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Filter Intensity</span>
+              <span id="intensityVal">85%</span>
+            </div>
+            <input type="range" id="intensitySlider" min="0" max="100" value="85" oninput="onIntensityChange(this.value)">
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Offset Crosshair Inspector</span></div>
+            <div class="inspector-readout">
+              <div class="readout-swatch" id="readoutSwatch"></div>
+              <div class="readout-text">
+                <strong id="readoutName">Hover over screen</strong>
+                <span id="readoutHex">RGB / Hex readout</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- State ---
+    let currentStep = 1;
+    let selectedType = 'deuteranopia';
+    let detectedType = 'deuteranopia';
+    let currentMode = 'correct'; // 'correct' | 'simulate'
+    let splitPercent = 50;
+    let intensity = 0.85;
+    let currentScene = 'dashboard';
+    let uploadedImg = null;
+
+    // Offscreen canvas for source pixels
+    const srcCanvas = document.createElement('canvas');
+    const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    srcCanvas.width = 960;
+    srcCanvas.height = 600;
+
+    const mainCanvas = document.getElementById('mainCanvas');
+    const mainCtx = mainCanvas.getContext('2d');
+    mainCanvas.width = 960;
+    mainCanvas.height = 600;
+
+    // --- Step 1: Mini Ishihara Screener ---
+    const testSteps = [
+      {
+        title: 'Plate 1 of 2 — Red-Green Check',
+        question: 'Which number do you see clearly inside the circle?',
+        type: 'rg',
+        options: [
+          { label: '74', value: 'normal' },
+          { label: '21', value: 'deuteranopia' },
+          { label: 'Nothing / Hard to read', value: 'protanopia' }
+        ]
+      },
+      {
+        title: 'Plate 2 of 2 — Blue-Yellow Check',
+        question: 'Which number do you see inside the circle?',
+        type: 'by',
+        options: [
+          { label: '42', value: 'normal' },
+          { label: 'Nothing / Hard to read', value: 'tritanopia' },
+          { label: 'All dots look grey', value: 'achromatopsia' }
+        ]
+      }
+    ];
+    let testIndex = 0;
+    let testAnswers = [];
+
+    function drawIshiharaPlate(plateType) {
+      const c = document.getElementById('plateCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      const cx = c.width / 2, cy = c.height / 2, rMax = 108;
+
+      // Draw mask text to sample inside
+      const mask = document.createElement('canvas');
+      mask.width = c.width; mask.height = c.height;
+      const mctx = mask.getContext('2d');
+      mctx.fillStyle = '#000';
+      mctx.font = 'bold 104px Space Grotesk, sans-serif';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
+      mctx.fillText(plateType === 'rg' ? '74' : '42', cx, cy + 4);
+      const maskData = mctx.getImageData(0, 0, c.width, c.height).data;
+
+      // Deterministic pseudo-random dots
+      let seed = plateType === 'rg' ? 12345 : 67890;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      }
+
+      const bgColors = plateType === 'rg'
+        ? ['#65a30d', '#84cc16', '#4d7c0f', '#a3e635']
+        : ['#2563eb', '#3b82f6', '#1d4ed8', '#60a5fa'];
+      const fgColors = plateType === 'rg'
+        ? ['#ef4444', '#dc2626', '#f97316', '#fb7185']
+        : ['#eab308', '#facc15', '#f59e0b', '#fde047'];
+
+      for (let i = 0; i < 650; i++) {
+        const angle = rand() * Math.PI * 2;
+        const rad = Math.sqrt(rand()) * (rMax - 6);
+        const x = cx + Math.cos(angle) * rad;
+        const y = cy + Math.sin(angle) * rad;
+        const dotR = 3.2 + rand() * 4.5;
+        const idx = (Math.floor(y) * c.width + Math.floor(x)) * 4 + 3;
+        const inText = maskData[idx] > 128;
+        const palette = inText ? fgColors : bgColors;
+        ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+        ctx.beginPath();
+        ctx.arc(x, y, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function renderTestStep() {
+      const step = testSteps[testIndex];
+      document.getElementById('testProgressText').textContent = step.title;
+      document.getElementById('testQuestion').textContent = step.question;
+      drawIshiharaPlate(step.type);
+
+      const opts = document.getElementById('testOptions');
+      opts.innerHTML = '';
+      step.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.textContent = opt.label;
+        btn.onclick = () => answerTest(opt.value);
+        opts.appendChild(btn);
+      });
+    }
+
+    function answerTest(val) {
+      testAnswers.push(val);
+      if (testIndex < testSteps.length - 1) {
+        testIndex++;
+        renderTestStep();
+      } else {
+        // Compute detected type
+        if (testAnswers.includes('achromatopsia')) detectedType = 'achromatopsia';
+        else if (testAnswers.includes('protanopia')) detectedType = 'protanopia';
+        else if (testAnswers.includes('deuteranopia')) detectedType = 'deuteranopia';
+        else if (testAnswers.includes('tritanopia')) detectedType = 'tritanopia';
+        else detectedType = 'deuteranopia';
+
+        const names = {
+          deuteranopia: 'Deuteranopia (Green-Blind)',
+          protanopia: 'Protanopia (Red-Blind)',
+          tritanopia: 'Tritanopia (Blue-Blind)',
+          achromatopsia: 'Achromatopsia (Monochromacy)'
+        };
+        document.getElementById('detectedTitle').textContent =
+          testAnswers.every(a => a === 'normal')
+            ? 'Normal Vision Detected — Previewing Deuteranopia Mode'
+            : 'Detected: ' + names[detectedType];
+        document.getElementById('testResultBanner').classList.add('visible');
+      }
+    }
+
+    function resetTest() {
+      testIndex = 0;
+      testAnswers = [];
+      document.getElementById('testResultBanner').classList.remove('visible');
+      renderTestStep();
+    }
+
+    // --- Navigation ---
+    function goToStep(step) {
+      currentStep = step;
+      document.getElementById('step1Screen').classList.toggle('active', step === 1);
+      document.getElementById('step2Screen').classList.toggle('active', step === 2);
+      document.getElementById('backToTestBtn').style.display = step === 2 ? 'inline-flex' : 'none';
+      document.getElementById('stepIndicator').textContent = step === 1
+        ? 'Step 1 of 2: Examine / Select Vision'
+        : 'Step 2 of 2: Live On-Screen Prototype';
+    }
+
+    function selectAndLaunch(type) {
+      selectedType = type;
+      launchPrototype(type);
+    }
+
+    function launchPrototype(type) {
+      selectedType = type;
+      document.getElementById('profileSelect').value = type;
+      goToStep(2);
+      drawSourceScene();
+      renderFrame();
+    }
+
+    // --- Step 2: Built-in Sample On-Screen Scenes ---
+    function setScene(scene, btn) {
+      uploadedImg = null;
+      currentScene = scene;
+      document.querySelectorAll('.scene-tab').forEach(t => t.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      drawSourceScene();
+      renderFrame();
+    }
+
+    function handleUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImg = img;
+          document.querySelectorAll('.scene-tab').forEach(t => t.classList.remove('active'));
+          drawSourceScene();
+          renderFrame();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function drawSourceScene() {
+      const w = srcCanvas.width, h = srcCanvas.height;
+      srcCtx.clearRect(0, 0, w, h);
+
+      if (uploadedImg) {
+        const scale = Math.max(w / uploadedImg.width, h / uploadedImg.height);
+        const dw = uploadedImg.width * scale;
+        const dh = uploadedImg.height * scale;
+        srcCtx.drawImage(uploadedImg, (w - dw)/2, (h - dh)/2, dw, dh);
+        return;
+      }
+
+      if (currentScene === 'dashboard') {
+        // Simulated App Dashboard with Red/Green/Yellow Status Charts
+        srcCtx.fillStyle = '#f8fafc';
+        srcCtx.fillRect(0, 0, w, h);
+        srcCtx.fillStyle = '#0f172a';
+        srcCtx.fillRect(0, 0, w, 68);
+        srcCtx.fillStyle = '#ffffff';
+        srcCtx.font = 'bold 24px Space Grotesk, sans-serif';
+        srcCtx.fillText('Live Analytics Dashboard — Status & Charts', 32, 42);
+
+        // Bar Chart
+        const bars = [
+          { label: 'Profit', val: 300, color: '#16a34a' },
+          { label: 'Loss', val: 190, color: '#dc2626' },
+          { label: 'Pending', val: 230, color: '#eab308' },
+          { label: 'Active', val: 280, color: '#2563eb' },
+          { label: 'Alerts', val: 150, color: '#f97316' }
+        ];
+        bars.forEach((b, i) => {
+          const x = 60 + i * 110;
+          const y = 460 - b.val;
+          srcCtx.fillStyle = b.color;
+          srcCtx.fillRect(x, y, 72, b.val);
+          srcCtx.fillStyle = '#1e293b';
+          srcCtx.font = 'bold 16px Inter, sans-serif';
+          srcCtx.fillText(b.label, x + 8, 490);
+        });
+
+        // Status Badges Card
+        srcCtx.fillStyle = '#ffffff';
+        srcCtx.fillRect(630, 110, 290, 380);
+        srcCtx.fillStyle = '#0f172a';
+        srcCtx.font = 'bold 20px Inter, sans-serif';
+        srcCtx.fillText('Order Status Badges', 660, 155);
+        const badges = [
+          { text: 'Delivered', color: '#16a34a' },
+          { text: 'Delayed', color: '#eab308' },
+          { text: 'Failed', color: '#dc2626' },
+          { text: 'In Transit', color: '#2563eb' },
+          { text: 'Refunded', color: '#db2777' }
+        ];
+        badges.forEach((bd, i) => {
+          const y = 190 + i * 56;
+          srcCtx.fillStyle = bd.color;
+          srcCtx.fillRect(660, y, 220, 40);
+          srcCtx.fillStyle = '#fff';
+          srcCtx.font = 'bold 16px Inter, sans-serif';
+          srcCtx.fillText(bd.text, 680, y + 26);
+        });
+      } else if (currentScene === 'media') {
+        // Colorful Movie / Landscape Scene
+        const sky = srcCtx.createLinearGradient(0, 0, 0, 360);
+        sky.addColorStop(0, '#1d4ed8');
+        sky.addColorStop(0.55, '#60a5fa');
+        sky.addColorStop(1, '#fb923c');
+        srcCtx.fillStyle = sky;
+        srcCtx.fillRect(0, 0, w, 360);
+
+        // Sun
+        srcCtx.fillStyle = '#facc15';
+        srcCtx.beginPath(); srcCtx.arc(720, 160, 68, 0, Math.PI * 2); srcCtx.fill();
+
+        // Hills
+        srcCtx.fillStyle = '#15803d';
+        srcCtx.beginPath(); srcCtx.moveTo(0, 360); srcCtx.quadraticCurveTo(240, 220, 520, 360); srcCtx.lineTo(0, 600); srcCtx.fill();
+        srcCtx.fillStyle = '#16a34a';
+        srcCtx.beginPath(); srcCtx.moveTo(320, 360); srcCtx.quadraticCurveTo(640, 210, 960, 360); srcCtx.lineTo(960, 600); srcCtx.lineTo(320, 600); srcCtx.fill();
+
+        // Red Poppy Field
+        for (let i = 0; i < 65; i++) {
+          srcCtx.fillStyle = i % 2 === 0 ? '#ef4444' : '#f43f5e';
+          const x = (i * 73) % w;
+          const y = 390 + (i * 41) % 190;
+          srcCtx.beginPath(); srcCtx.arc(x, y, 10 + (i % 6), 0, Math.PI * 2); srcCtx.fill();
+        }
+        srcCtx.fillStyle = 'rgba(0,0,0,0.55)';
+        srcCtx.fillRect(24, 530, 390, 46);
+        srcCtx.fillStyle = '#fff';
+        srcCtx.font = 'bold 20px Space Grotesk, sans-serif';
+        srcCtx.fillText('Cinema / Photo Color Test Scene', 42, 560);
+      } else {
+        // Color Wires & Labels
+        srcCtx.fillStyle = '#1e293b';
+        srcCtx.fillRect(0, 0, w, h);
+        srcCtx.fillStyle = '#f8fafc';
+        srcCtx.font = 'bold 26px Space Grotesk, sans-serif';
+        srcCtx.fillText('Resistor & Wire Color Identification', 40, 56);
+
+        const wires = [
+          { name: 'Red Wire (+5V)', color: '#ef4444' },
+          { name: 'Green Wire (Data)', color: '#22c55e' },
+          { name: 'Yellow Wire (Signal)', color: '#eab308' },
+          { name: 'Blue Wire (RX)', color: '#3b82f6' },
+          { name: 'Orange Wire (TX)', color: '#f97316' },
+          { name: 'Brown Wire (GND)', color: '#92400e' }
+        ];
+        wires.forEach((wr, i) => {
+          const y = 110 + i * 76;
+          srcCtx.fillStyle = wr.color;
+          srcCtx.fillRect(40, y, 640, 36);
+          srcCtx.fillStyle = '#f8fafc';
+          srcCtx.font = 'bold 18px Inter, sans-serif';
+          srcCtx.fillText(wr.name, 710, y + 25);
+        });
+      }
+    }
+
+    // --- Color Transformation Matrices (Simulate & Daltonize) ---
+    function transformPixel(r, g, b, type, mode, amt) {
+      let sr = r, sg = g, sb = b;
+      // Approximate Color Vision Deficiency simulation matrices
+      if (type === 'deuteranopia') {
+        sr = 0.625 * r + 0.375 * g;
+        sg = 0.700 * r + 0.300 * g;
+        sb = 0.300 * g + 0.700 * b;
+      } else if (type === 'protanopia') {
+        sr = 0.567 * r + 0.433 * g;
+        sg = 0.558 * r + 0.442 * g;
+        sb = 0.242 * g + 0.758 * b;
+      } else if (type === 'tritanopia') {
+        sr = 0.950 * r + 0.050 * g;
+        sg = 0.433 * g + 0.567 * b;
+        sb = 0.475 * g + 0.525 * b;
+      } else if (type === 'achromatopsia') {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        sr = lum; sg = lum; sb = lum;
+      }
+
+      if (mode === 'simulate') {
+        return [
+          r + (sr - r) * amt,
+          g + (sg - g) * amt,
+          b + (sb - b) * amt
+        ];
+      }
+
+      // Daltonization: shift lost color error into visible channels
+      const er = r - sr;
+      const eg = g - sg;
+      const eb = b - sb;
+      let dr = r, dg = g, db = b;
+      if (type === 'deuteranopia' || type === 'protanopia') {
+        dr = r + (0.0 * er + 0.7 * eg);
+        dg = g + (0.7 * er + 0.0 * eg);
+        db = b + (0.7 * er + 0.7 * eg);
+      } else if (type === 'tritanopia') {
+        dr = r + (0.7 * eb);
+        dg = g + (0.7 * eb);
+        db = b;
+      } else if (type === 'achromatopsia') {
+        // High-contrast luminance boost
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const boosted = lum < 128 ? lum * 0.7 : Math.min(255, lum * 1.25);
+        dr = boosted; dg = boosted; db = boosted;
+      }
+
+      return [
+        Math.max(0, Math.min(255, r + (dr - r) * amt)),
+        Math.max(0, Math.min(255, g + (dg - g) * amt)),
+        Math.max(0, Math.min(255, b + (db - b) * amt))
+      ];
+    }
+
+    function renderFrame() {
+      const w = mainCanvas.width, h = mainCanvas.height;
+      const srcData = srcCtx.getImageData(0, 0, w, h);
+      const outData = mainCtx.createImageData(w, h);
+      const splitX = Math.floor((splitPercent / 100) * w);
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const r = srcData.data[i], g = srcData.data[i+1], b = srcData.data[i+2];
+          if (x < splitX) {
+            outData.data[i] = r; outData.data[i+1] = g; outData.data[i+2] = b; outData.data[i+3] = 255;
+          } else {
+            const [nr, ng, nb] = transformPixel(r, g, b, selectedType, currentMode, intensity);
+            outData.data[i] = nr; outData.data[i+1] = ng; outData.data[i+2] = nb; outData.data[i+3] = 255;
+          }
+        }
+      }
+      mainCtx.putImageData(outData, 0, 0);
+      document.getElementById('splitHandle').style.left = splitPercent + '%';
+      document.getElementById('rightLabel').textContent =
+        currentMode === 'correct' ? 'VividEye Corrected' : 'Simulated Color Vision Deficiency View';
+    }
+
+    // --- Controls ---
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('modeCorrectBtn').classList.toggle('active', mode === 'correct');
+      document.getElementById('modeSimulateBtn').classList.toggle('active', mode === 'simulate');
+      renderFrame();
+    }
+    function onProfileChange(val) { selectedType = val; renderFrame(); }
+    function onSplitChange(val) {
+      splitPercent = Number(val);
+      document.getElementById('splitVal').textContent = val + '%';
+      renderFrame();
+    }
+    function onIntensityChange(val) {
+      intensity = Number(val) / 100;
+      document.getElementById('intensityVal').textContent = val + '%';
+      renderFrame();
+    }
+
+    // --- Color Name Lookup ---
+    function getColorName(r, g, b) {
+      if (r > 200 && g > 200 && b > 200) return 'White';
+      if (r < 45 && g < 45 && b < 45) return 'Black';
+      if (r > 180 && g < 90 && b < 90) return 'Red';
+      if (r > 200 && g > 120 && b < 70) return 'Orange';
+      if (r > 190 && g > 180 && b < 90) return 'Yellow';
+      if (g > r + 25 && g > b + 25) return 'Green';
+      if (b > r + 25 && b > g + 15) return 'Blue';
+      if (r > 150 && b > 100 && g < 90) return 'Pink / Magenta';
+      if (r > 100 && g > 50 && b < 45) return 'Brown';
+      return 'Slate / Neutral';
+    }
+    function toHex(r, g, b) {
+      return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    // --- Offset Crosshair Inspector ---
+    const stage = document.getElementById('canvasStage');
+    const reticle = document.getElementById('crosshairReticle');
+    const tooltip = document.getElementById('crosshairTooltip');
+
+    stage.addEventListener('pointermove', e => {
+      const rect = stage.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const sx = Math.max(0, Math.min(srcCanvas.width - 1, Math.floor((px / rect.width) * srcCanvas.width)));
+      const sy = Math.max(0, Math.min(srcCanvas.height - 1, Math.floor((py / rect.height) * srcCanvas.height)));
+      const d = srcCtx.getImageData(sx, sy, 1, 1).data;
+      const hex = toHex(d[0], d[1], d[2]);
+      const name = getColorName(d[0], d[1], d[2]);
+
+      reticle.style.display = 'block';
+      reticle.style.left = px + 'px';
+      reticle.style.top = py + 'px';
+
+      tooltip.style.display = 'flex';
+      tooltip.style.left = Math.max(80, Math.min(rect.width - 80, px)) + 'px';
+      tooltip.style.top = Math.max(48, py) + 'px';
+      document.getElementById('tooltipSwatch').style.background = hex;
+      document.getElementById('tooltipText').textContent = `${name} • ${hex}`;
+
+      document.getElementById('readoutSwatch').style.background = hex;
+      document.getElementById('readoutName').textContent = name;
+      document.getElementById('readoutHex').textContent = `${hex}  (${d[0]}, ${d[1]}, ${d[2]})`;
+    });
+
+    stage.addEventListener('pointerleave', () => {
+      reticle.style.display = 'none';
+      tooltip.style.display = 'none';
+    });
+
+    // Init Screener
+    renderTestStep();
+  </script>
+</body>
+</html>
